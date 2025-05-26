@@ -1,18 +1,21 @@
 use anyhow::{Context, Result};
+use chrono::Datelike;
 use gray_matter::{engine::YAML, Matter};
 use pulldown_cmark::{html, Options, Parser as MarkdownParser};
+use serde::Serialize;
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     fs,
     path::{Path, PathBuf},
 };
-use walkdir::WalkDir;
+use walkdir::{DirEntry, WalkDir};
 
 use handlebars::{Handlebars, RenderError};
 
 use crate::{
     config::SiteConfig,
-    post::{Post, PostMetadata},
+    context::{IndexContext, PostContext, TagContext},
+    post::{Post, PostMetaMin, PostMetadata, YearGroup},
 };
 
 pub struct SiteGenerator {
@@ -40,21 +43,16 @@ impl SiteGenerator {
         if template_dir.exists() {
             for entry in WalkDir::new(&template_dir) {
                 let entry = entry?;
-                if entry.file_type().is_file() {
+                if is_file_with_ext(&entry, &["hbs", "handlebars"])? {
                     let path = entry.path();
-                    if let Some(ext) = path.extension() {
-                        if ext == "hbs" || ext == "handlebars" {
-                            let template_name = path
-                                .strip_prefix(&template_dir)?
-                                .with_extension("")
-                                .to_string_lossy()
-                                .replace('\\', "/");
+                    let template_name = path
+                        .strip_prefix(&template_dir)?
+                        .with_extension("")
+                        .to_string_lossy()
+                        .replace('\\', "/");
 
-                            let template_content = fs::read_to_string(path)?;
-                            handlebars
-                                .register_template_string(&template_name, template_content)?;
-                        }
-                    }
+                    let template_content = fs::read_to_string(path)?;
+                    handlebars.register_template_string(&template_name, template_content)?;
                 }
             }
         }
@@ -81,10 +79,14 @@ impl SiteGenerator {
         let posts = self.process_posts(posts)?;
 
         // Generate pages
+        println!("Generating post pages");
         self.generate_post_pages(&posts)?;
+        println!("Generating index page");
         self.generate_index_page(&posts)?;
+        println!("Generating tag pages");
         self.generate_tag_pages(&posts)?;
 
+        println!("Copying static files");
         // Copy static files
         self.copy_static_files()?;
 
@@ -102,15 +104,11 @@ impl SiteGenerator {
 
         for entry in WalkDir::new(&content_dir) {
             let entry = entry?;
-            if entry.file_type().is_file() {
+            if is_file_with_ext(&entry, &["md", "markdown"])? {
                 let path = entry.path();
-                if let Some(ext) = path.extension() {
-                    if ext == "md" || ext == "markdown" {
-                        let post = self.parse_post(path)?;
-                        if !post.metadata.draft {
-                            posts.push(post);
-                        }
-                    }
+                let post = self.parse_post(path)?;
+                if !post.metadata.draft {
+                    posts.push(post);
                 }
             }
         }
@@ -129,33 +127,20 @@ impl SiteGenerator {
         let metadata: PostMetadata = if let Some(data) = result.data {
             data.deserialize()?
         } else {
-            PostMetadata {
-                title: path
-                    .file_stem()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .to_string(),
-                date: None,
-                tags: Vec::new(),
-                template: None,
-                draft: false,
-            }
+            anyhow::bail!("Could not parse matter from {:?}", path);
         };
 
         let relative_path = path.strip_prefix(&self.source_dir.join(&self.config.content_dir))?;
-        let url = format!(
-            "/{}",
-            relative_path
-                .with_extension("html")
-                .to_string_lossy()
-                .replace('\\', "/")
-        );
+        let slug = relative_path
+            .to_string_lossy()
+            .replace(".md", "")
+            .replace([' ', '/', '\\'], "-"); // TODO: other patterns, or url escape entirely
 
         Ok(Post {
             metadata,
             content: result.content,
             path: path.to_path_buf(),
-            url,
+            slug,
             html_content: String::new(), // Will be filled in process_posts
         })
     }
@@ -178,32 +163,54 @@ impl SiteGenerator {
     }
 
     fn generate_post_pages(&self, posts: &[Post]) -> Result<()> {
+        // Create posts directory
+        let posts_path = self.output_dir.join("posts");
+        fs::create_dir_all(posts_path.clone())?;
+
         for post in posts {
             let template_name = post.metadata.template.as_deref().unwrap_or("post");
 
-            let context = serde_json::json!({
-                "site": self.config,
-                "post": post,
-                "content": post.html_content
-            });
+            let context = PostContext {
+                site: self.config.clone(), // TODO: remove clone
+                post: post.clone(),
+                content: post.html_content.clone(),
+            };
 
             let html = self.render_template(template_name, &context)?;
-            let output_path = self.output_dir.join(post.url.trim_start_matches('/'));
+            let fname = format!("{}.html", post.slug.trim_start_matches('/'));
+            let output_path = posts_path.join(fname);
 
             if let Some(parent) = output_path.parent() {
                 fs::create_dir_all(parent)?;
             }
 
+            println!("Writing to {:?}", output_path);
             fs::write(output_path, html)?;
         }
         Ok(())
     }
 
     fn generate_index_page(&self, posts: &[Post]) -> Result<()> {
-        let context = serde_json::json!({
-            "site": self.config,
-            "posts": posts
-        });
+        let mut posts_by_year: BTreeMap<i32, Vec<PostMetaMin>> = BTreeMap::new();
+
+        for p in posts {
+            let year = p.metadata.date.year();
+            posts_by_year.entry(year).or_default().push(p.to_min_meta());
+        }
+        let posts_by_year: Vec<_> = posts_by_year
+            .into_iter()
+            .rev() // Most recent first
+            .map(|(year, mut posts)| {
+                // Sort posts within year by date descending (most recent first)
+                posts.sort_by(|a, b| b.date.cmp(&a.date));
+                YearGroup { year, posts }
+            })
+            .collect();
+
+        let context = IndexContext {
+            site: self.config.clone(),
+            posts_by_year,
+        };
 
         let html = self.render_template("index", &context)?;
         fs::write(self.output_dir.join("index.html"), html)?;
@@ -225,11 +232,12 @@ impl SiteGenerator {
         }
 
         for (tag, tag_posts) in tags {
-            let context = serde_json::json!({
-                "site": self.config,
-                "tag": tag,
-                "posts": tag_posts
-            });
+            let context = TagContext {
+                site: self.config.clone(),
+                tag: tag.clone(),
+                posts: tag_posts.iter().map(|x| (**x).clone()).collect(),
+                posts_count: tag_posts.len(),
+            };
 
             let html = self.render_template("tag", &context)?;
             fs::write(tags_dir.join(format!("{}.html", tag)), html)?;
@@ -261,11 +269,23 @@ impl SiteGenerator {
         Ok(())
     }
 
-    fn render_template(
+    fn render_template<T: Serialize>(
         &self,
         template_name: &str,
-        context: &serde_json::Value,
+        context: &T,
     ) -> Result<String, RenderError> {
         self.handlebars.render(template_name, context)
     }
+}
+
+fn is_file_with_ext(entry: &DirEntry, exts: &[&str]) -> Result<bool> {
+    if entry.file_type().is_file() {
+        let path = entry.path();
+        if let Some(ext) = path.extension().and_then(|x| x.to_str()) {
+            if exts.iter().any(|x| *x == ext) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }

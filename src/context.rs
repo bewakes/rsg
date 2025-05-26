@@ -1,0 +1,29 @@
+use serde::Serialize;
+
+use crate::{
+    config::SiteConfig,
+    post::{Post, PostMetaMin, YearGroup},
+};
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TagContext {
+    pub site: SiteConfig,
+    pub tag: String,
+    pub posts: Vec<Post>,
+    pub posts_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct IndexContext {
+    pub site: SiteConfig,
+    pub posts_by_year: Vec<YearGroup>,
+}
+
+type Year = i32;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PostContext {
+    pub site: SiteConfig,
+    pub post: Post,
+    pub content: String,
+}
