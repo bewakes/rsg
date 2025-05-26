@@ -1,0 +1,26 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SiteConfig {
+    pub title: String,
+    pub description: String,
+    pub url: String,
+    pub author: String,
+    #[serde(default)]
+    pub template_dir: String,
+    #[serde(default)]
+    pub content_dir: String,
+}
+
+impl Default for SiteConfig {
+    fn default() -> Self {
+        Self {
+            title: "My Site".to_string(),
+            description: "A static site".to_string(),
+            url: "https://example.com".to_string(),
+            author: "Author".to_string(),
+            template_dir: "templates".to_string(),
+            content_dir: "content".to_string(),
+        }
+    }
+}

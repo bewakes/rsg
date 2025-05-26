@@ -1,0 +1,25 @@
+[package]
+name = "rsg"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "rsg"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.0", features = ["derive"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_yaml = "0.9"
+serde_json = "1.0"
+handlebars = "4.5"
+pulldown-cmark = "0.9"
+walkdir = "2.4"
+notify = "6.1"
+tokio = { version = "1.0", features = ["full"] }
+anyhow = "1.0"
+chrono = { version = "0.4", features = ["serde"] }
+gray_matter = "0.2"
+pathdiff = "0.2"
+mime_guess = "2.0"
+regex = "1.10"
