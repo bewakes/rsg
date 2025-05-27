@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use chrono::Datelike;
+use chrono::{Datelike};
 use gray_matter::{engine::YAML, Matter};
 use pulldown_cmark::{html, Options, Parser as MarkdownParser};
 use serde::Serialize;
@@ -75,6 +75,7 @@ impl SiteGenerator {
         fs::create_dir_all(&self.output_dir)?;
 
         // Process posts
+        println!("Collecting posts");
         let posts = self.collect_posts()?;
         let posts = self.process_posts(posts)?;
 
@@ -106,6 +107,7 @@ impl SiteGenerator {
             let entry = entry?;
             if is_file_with_ext(&entry, &["md", "markdown"])? {
                 let path = entry.path();
+                println!("Parsing post {:?}", path);
                 let post = self.parse_post(path)?;
                 if !post.metadata.draft {
                     posts.push(post);
@@ -125,6 +127,7 @@ impl SiteGenerator {
         let result = matter.parse(&content);
 
         let metadata: PostMetadata = if let Some(data) = result.data {
+            // TODO: post process date
             data.deserialize()?
         } else {
             anyhow::bail!("Could not parse matter from {:?}", path);

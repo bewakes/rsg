@@ -18,256 +18,6 @@ pub fn init_site(path: &Path) -> Result<()> {
     fs::write(path.join("config.yaml"), config_yaml)?;
 
     // Create default templates
-    let base_template = r#"<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content=" #6366f1">
-    <title>{{#if post.metadata.title}}{{post.metadata.title}} - {{/if}}{{site.title}}</title>
-    <meta name="description" content="{{site.description}}">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --color-primary: #6366f1;
-            --color-primary-dark: #4f46e5;
-            --color-text: #1f2937;
-            --color-text-light: #6b7280;
-            --color-text-lighter: #9ca3af;
-            --color-bg: #ffffff;
-            --color-bg-secondary: #f9fafb;
-            --color-border: #e5e7eb;
-            --color-border-light: #f3f4f6;
-            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-            --radius: 0.5rem;
-            --radius-lg: 0.75rem;
-        }
-        
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --color-primary: #818cf8;
-                --color-primary-dark: #6366f1;
-                --color-text: #f9fafb;
-                --color-text-light: #d1d5db;
-                --color-text-lighter: #9ca3af;
-                --color-bg: #111827;
-                --color-bg-secondary: #1f2937;
-                --color-border: #374151;
-                --color-border-light: #2d3748;
-            }
-        }
-        
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            line-height: 1.6;
-            color: var(--color-text);
-            background-color: var(--color-bg);
-            font-size: 16px;
-            transition: background-color 0.2s ease;
-        }
-        
-        .container {
-            max-width: 768px;
-            margin: 0 auto;
-            padding: 0 1rem;
-        }
-        
-        header {
-            background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
-            color: white;
-            padding: 3rem 0;
-            margin-bottom: 3rem;
-            position: relative;
-            overflow: hidden;
-        }
-        
-        header::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32' fill='none' stroke='rgb(255 255 255 / 0.05)'%3e%3cpath d='m0 2 30 0'/%3e%3cpath d='m0 6 30 0'/%3e%3cpath d='m0 10 30 0'/%3e%3cpath d='m0 14 30 0'/%3e%3cpath d='m0 18 30 0'/%3e%3cpath d='m0 22 30 0'/%3e%3cpath d='m0 26 30 0'/%3e%3cpath d='m0 30 30 0'/%3e%3c/svg%3e");
-        }
-        
-        header .container {
-            position: relative;
-            z-index: 1;
-        }
-        
-        header h1 {
-            font-size: 2.5rem;
-            font-weight: 700;
-            margin-bottom: 0.5rem;
-            letter-spacing: -0.025em;
-        }
-        
-        header h1 a {
-            color: white;
-            text-decoration: none;
-            transition: opacity 0.2s ease;
-        }
-        
-        header h1 a:hover {
-            opacity: 0.9;
-        }
-        
-        header p {
-            font-size: 1.125rem;
-            opacity: 0.9;
-            font-weight: 300;
-        }
-        
-        main {
-            min-height: calc(100vh - 200px);
-            padding-bottom: 3rem;
-        }
-        
-        footer {
-            background-color: var(--color-bg-secondary);
-            border-top: 1px solid var(--color-border);
-            padding: 2rem 0;
-            margin-top: 4rem;
-            text-align: center;
-            color: var(--color-text-light);
-        }
-        
-        h1, h2, h3, h4, h5, h6 {
-            font-weight: 600;
-            line-height: 1.3;
-            margin-bottom: 1rem;
-            letter-spacing: -0.025em;
-        }
-        
-        h1 { font-size: 2.25rem; }
-        h2 { font-size: 1.875rem; }
-        h3 { font-size: 1.5rem; }
-        h4 { font-size: 1.25rem; }
-        
-        p {
-            margin-bottom: 1.5rem;
-        }
-        
-        a {
-            color: var(--color-primary);
-            text-decoration: none;
-            transition: color 0.2s ease;
-        }
-        
-        a:hover {
-            color: var(--color-primary-dark);
-            text-decoration: underline;
-        }
-        
-        code {
-            font-family: 'JetBrains Mono', 'Courier New', monospace;
-            background-color: var(--color-bg-secondary);
-            padding: 0.125rem 0.25rem;
-            border-radius: 0.25rem;
-            font-size: 0.875em;
-            border: 1px solid var(--color-border);
-        }
-        
-        pre {
-            background-color: var(--color-bg-secondary);
-            border: 1px solid var(--color-border);
-            border-radius: var(--radius);
-            padding: 1rem;
-            overflow-x: auto;
-            margin: 1.5rem 0;
-        }
-        
-        pre code {
-            background: none;
-            border: none;
-            padding: 0;
-        }
-        
-        blockquote {
-            border-left: 4px solid var(--color-primary);
-            padding-left: 1rem;
-            margin: 1.5rem 0;
-            font-style: italic;
-            color: var(--color-text-light);
-        }
-        
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 1.5rem 0;
-            border: 1px solid var(--color-border);
-            border-radius: var(--radius);
-            overflow: hidden;
-        }
-        
-        th, td {
-            padding: 0.75rem;
-            text-align: left;
-            border-bottom: 1px solid var(--color-border);
-        }
-        
-        th {
-            background-color: var(--color-bg-secondary);
-            font-weight: 600;
-        }
-        
-        ul, ol {
-            margin: 1.5rem 0;
-            padding-left: 1.5rem;
-        }
-        
-        li {
-            margin-bottom: 0.5rem;
-        }
-        
-        hr {
-            border: none;
-            height: 1px;
-            background-color: var(--color-border);
-            margin: 2rem 0;
-        }
-        
-        img {
-            max-width: 100%;
-            height: auto;
-            border-radius: var(--radius);
-            box-shadow: var(--shadow-sm);
-        }
-    </style>
-</head>
-<body>
-    <header>
-        <div class="container">
-            <h1><a href="/">{{site.title}}</a></h1>
-            <p>{{site.description}}</p>
-        </div>
-    </header>
-    
-    <main>
-        <div class="container">
-            {{{content}}}
-        </div>
-    </main>
-    
-    <footer>
-        <div class="container">
-            <p>&copy; 2024 {{site.author}}. Built with RSG.</p>
-        </div>
-    </footer>
-</body>
-</html>"#;
-
     let post_template = r#"<article class="post">
     <header class="post-header">
         <h1 class="post-title">{{post.metadata.title}}</h1>
@@ -486,8 +236,7 @@ pub fn init_site(path: &Path) -> Result<()> {
     }
 </style>"#;
 
-    fs::write(path.join("templates/base.hbs"), base_template)?;
-    fs::write(path.join("templates/post.hbs"), post_template)?;
+    fs::write(path.join("templates/post.hbs"), POST_TEMPLATE)?;
     fs::write(path.join("templates/index.hbs"), INDEX_TEMPLATE)?;
     fs::write(path.join("templates/tag.hbs"), tag_template)?;
 
@@ -628,7 +377,7 @@ const INDEX_TEMPLATE: &str = r#"
       <h1 class="text-2xl font-semibold">Blog Archive</h1>
       <!-- Toggle Switch -->
       <label class="relative inline-flex items-center cursor-pointer">
-        <input type="checkbox" id="darkModeToggle" class="sr-only peer">
+        <input type="checkbox" id="darkModeToggle" class="sr-only peer" checked>
         <div class="w-11 h-6 bg-gray-300 rounded-full peer dark:bg-gray-700 peer-focus:ring-2 peer-focus:ring-blue-500 transition-all duration-300"></div>
         <div class="absolute left-0.5 top-0.5 bg-white dark:bg-gray-100 w-5 h-5 rounded-full transition-transform duration-300 peer-checked:translate-x-full"></div>
       </label>
@@ -676,6 +425,78 @@ const INDEX_TEMPLATE: &str = r#"
       transform: translateX(26px);
     }
   </style>
+</body>
+</html>
+"#;
+
+const POST_TEMPLATE: &str = r#"
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clean Blog</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind = {
+      config: {
+        darkMode: 'class'
+      }
+    };
+  </script>
+</head>
+
+<body class="font-serif bg-white text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-300">
+
+  <!-- Header -->
+  <header class="border-b border-gray-200 dark:border-gray-700">
+    <div class="max-w-3xl mx-auto px-4 py-6 flex justify-between items-center">
+      <h1 class="text-2xl font-semibold">
+          <a href="/"> Blog Archive </a>
+      </h1>
+      <!-- Toggle Switch -->
+      <label class="relative inline-flex items-center cursor-pointer">
+        <input type="checkbox" id="darkModeToggle" class="sr-only peer" checked>
+        <div class="w-11 h-6 bg-gray-300 rounded-full peer dark:bg-gray-700 peer-focus:ring-2 peer-focus:ring-blue-500 transition-all duration-300"></div>
+        <div class="absolute left-0.5 top-0.5 bg-white dark:bg-gray-100 w-5 h-5 rounded-full transition-transform duration-300 peer-checked:translate-x-full"></div>
+      </label>
+    </div>
+  </header>
+  <!-- Blog Post -->
+  <main class="max-w-3xl mx-auto px-6 py-16 space-y-10">
+    <header>
+      <h1 class="text-4xl font-bold mb-2">{{post.metadata.title}}</h1>
+      <p class="text-base text-gray-600 dark:text-gray-400">May 26, 2025 · 4 min read</p>
+    </header>
+    <section class="pt-0">
+      <div class="flex flex-wrap gap-3">
+        {{#each post.metadata.tags}}
+            <a href="\#" class="text-sm px-3 py-1 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 transition">
+                {{this}}
+            </a>
+        {{/each}}
+      </div>
+    </section>
+
+
+    <article class="prose text-xl/8 dark:prose-invert lg:prose-lg max-w-none">
+        {{post.html_content}}
+    </article>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-gray-200 dark:border-gray-700 mt-20 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+    &copy; 2025 Minimal Blog.
+  </footer>
+
+  <!-- Toggle Script -->
+  <script>
+    const toggle = document.getElementById('darkModeToggle');
+    const htmlEl = document.documentElement;
+    toggle.checked = htmlEl.classList.contains('dark');
+    toggle.addEventListener('change', () => htmlEl.classList.toggle('dark'));
+  </script>
 </body>
 </html>
 "#;
