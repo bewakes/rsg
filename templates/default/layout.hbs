@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{title}}</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind = {
+      config: {
+        darkMode: 'class'
+      }
+    };
+  </script>
+</head>
+
+<body class="font-serif bg-white text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-300">
+  <!-- Header -->
+  <header class="border-b border-gray-200 dark:border-gray-700">
+    <div class="max-w-3xl mx-auto px-4 py-6 flex justify-between items-center">
+      <h1 class="text-2xl font-semibold">
+          <a class="text-decoration-none" href="/">bewakes</a>
+      </h1>
+      <!-- Toggle Switch -->
+      <label class="relative inline-flex items-center cursor-pointer">
+        <input type="checkbox" id="darkModeToggle" class="sr-only peer" checked>
+        <div class="w-11 h-6 bg-gray-300 rounded-full peer dark:bg-gray-700 peer-focus:ring-2 peer-focus:ring-blue-500 transition-all duration-300"></div>
+        <div class="absolute left-0.5 top-0.5 bg-white dark:bg-gray-100 w-5 h-5 rounded-full transition-transform duration-300 peer-checked:translate-x-full"></div>
+      </label>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 py-10 space-y-10">
+
+    {{{body}}}
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-gray-200 dark:border-gray-700 mt-16 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
+    &copy; 2025 bewakes.
+  </footer>
+
+  <script>
+    const toggle = document.getElementById('darkModeToggle');
+    const htmlEl = document.documentElement;
+
+    // Initialize toggle position based on current mode
+    toggle.checked = htmlEl.classList.contains('dark');
+
+    toggle.addEventListener('change', () => {
+      htmlEl.classList.toggle('dark');
+    });
+  </script>
+
+  <style>
+    /* Move the dot when checked */
+    input[type="checkbox"]:checked + div + .dot {
+      transform: translateX(26px);
+    }
+  </style>
+</body>
+</html>

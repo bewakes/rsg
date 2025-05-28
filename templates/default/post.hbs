@@ -1,0 +1,18 @@
+<header>
+  <h1 class="text-4xl font-bold mb-2">{{post.metadata.title}}</h1>
+  <p class="text-base text-gray-600 dark:text-gray-400">{{post.metadata.date}}</p>
+</header>
+<section class="pt-0">
+  <div class="flex flex-wrap gap-3">
+    {{#each post.metadata.tags}}
+        <a href="\#" class="text-sm px-3 py-1 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 transition">
+            {{this}}
+        </a>
+    {{/each}}
+  </div>
+</section>
+
+
+<article class="prose text-xl/8 dark:prose-invert lg:prose-lg max-w-none">
+    {{{post.html_content}}}
+</article>

@@ -27,3 +27,8 @@ pub struct PostContext {
     pub post: Post,
     pub content: String,
 }
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LayoutContext {
+    pub body: String,
+}

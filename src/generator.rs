@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use chrono::{Datelike};
+use chrono::Datelike;
 use gray_matter::{engine::YAML, Matter};
 use pulldown_cmark::{html, Options, Parser as MarkdownParser};
 use serde::Serialize;
@@ -14,7 +14,7 @@ use handlebars::{Handlebars, RenderError};
 
 use crate::{
     config::SiteConfig,
-    context::{IndexContext, PostContext, TagContext},
+    context::{IndexContext, LayoutContext, PostContext, TagContext},
     post::{Post, PostMetaMin, PostMetadata, YearGroup},
 };
 
@@ -43,6 +43,7 @@ impl SiteGenerator {
         if template_dir.exists() {
             for entry in WalkDir::new(&template_dir) {
                 let entry = entry?;
+                println!("entry: {:?}", entry);
                 if is_file_with_ext(&entry, &["hbs", "handlebars"])? {
                     let path = entry.path();
                     let template_name = path
@@ -84,8 +85,8 @@ impl SiteGenerator {
         self.generate_post_pages(&posts)?;
         println!("Generating index page");
         self.generate_index_page(&posts)?;
-        println!("Generating tag pages");
-        self.generate_tag_pages(&posts)?;
+        // println!("Generating tag pages");
+        // self.generate_tag_pages(&posts)?;
 
         println!("Copying static files");
         // Copy static files
@@ -277,7 +278,9 @@ impl SiteGenerator {
         template_name: &str,
         context: &T,
     ) -> Result<String, RenderError> {
-        self.handlebars.render(template_name, context)
+        let rendered = self.handlebars.render(template_name, context)?;
+        let ctx = LayoutContext { body: rendered };
+        self.handlebars.render("layout", &ctx)
     }
 }
 
