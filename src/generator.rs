@@ -178,6 +178,7 @@ impl SiteGenerator {
                 site: self.config.clone(), // TODO: remove clone
                 post: post.clone(),
                 content: post.html_content.clone(),
+                meta: post.to_min_meta(),
             };
 
             let html = self.render_template(template_name, &context)?;

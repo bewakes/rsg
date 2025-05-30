@@ -25,6 +25,7 @@ pub struct PostMetaMin {
     pub title: String,
     pub date: DateTime<Utc>,
     pub formatted_date: String,
+    pub formatted_full_date: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -43,6 +44,7 @@ impl Post {
             slug: self.slug.clone(),
             date: self.metadata.date,
             formatted_date: self.metadata.date.format("%b %d").to_string(),
+            formatted_full_date: self.metadata.date.format("%b %d %Y").to_string(),
         }
     }
 }
