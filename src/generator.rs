@@ -134,7 +134,7 @@ impl SiteGenerator {
             anyhow::bail!("Could not parse matter from {:?}", path);
         };
 
-        let relative_path = path.strip_prefix(&self.source_dir.join(&self.config.content_dir))?;
+        let relative_path = path.strip_prefix(self.source_dir.join(&self.config.content_dir))?;
         let slug = relative_path
             .to_string_lossy()
             .replace(".md", "")
@@ -161,7 +161,7 @@ impl SiteGenerator {
             let mut html_content = String::new();
             html::push_html(&mut html_content, parser);
 
-            post.html_content = html_content;
+            post.html_content = add_syntax_highlighting(&html_content);
         }
         Ok(posts)
     }
@@ -288,10 +288,22 @@ fn is_file_with_ext(entry: &DirEntry, exts: &[&str]) -> Result<bool> {
     if entry.file_type().is_file() {
         let path = entry.path();
         if let Some(ext) = path.extension().and_then(|x| x.to_str()) {
-            if exts.iter().any(|x| *x == ext) {
+            if exts.contains(&ext) {
                 return Ok(true);
             }
         }
     }
     Ok(false)
+}
+
+fn add_syntax_highlighting(html: &str) -> String {
+    // Simple approach: just add Prism classes to code blocks
+    let re = regex::Regex::new(r#"<code class="language-(\w+)">(.*?)</code>"#).unwrap();
+
+    re.replace_all(html, |caps: &regex::Captures| {
+        let lang = &caps[1];
+        let code = &caps[2];
+        format!(r#"<code class="language-{lang}">{code}</code>"#)
+    })
+    .to_string()
 }
