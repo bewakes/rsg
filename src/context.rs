@@ -11,6 +11,7 @@ pub struct TagContext {
     pub tag: String,
     pub posts: Vec<Post>,
     pub posts_count: usize,
+    pub posts_by_year: Vec<YearGroup>,
 }
 
 #[derive(Debug, Clone, Serialize)]

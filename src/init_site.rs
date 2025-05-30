@@ -31,6 +31,12 @@ pub fn init_site(path: &Path) -> Result<()> {
     )?;
 
     fs::write(
+        path.join("templates/tag.hbs"),
+        include_str!("../templates/default/tag.hbs"),
+    )?;
+
+
+    fs::write(
         path.join("content/hello-world.md"),
         include_str!("../templates/sample-post.md"),
     )?;

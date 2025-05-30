@@ -43,7 +43,6 @@ impl SiteGenerator {
         if template_dir.exists() {
             for entry in WalkDir::new(&template_dir) {
                 let entry = entry?;
-                println!("entry: {:?}", entry);
                 if is_file_with_ext(&entry, &["hbs", "handlebars"])? {
                     let path = entry.path();
                     let template_name = path
@@ -53,6 +52,7 @@ impl SiteGenerator {
                         .replace('\\', "/");
 
                     let template_content = fs::read_to_string(path)?;
+                    println!("Registering {template_name}");
                     handlebars.register_template_string(&template_name, template_content)?;
                 }
             }
@@ -85,8 +85,8 @@ impl SiteGenerator {
         self.generate_post_pages(&posts)?;
         println!("Generating index page");
         self.generate_index_page(&posts)?;
-        // println!("Generating tag pages");
-        // self.generate_tag_pages(&posts)?;
+        println!("Generating tag pages");
+        self.generate_tag_pages(&posts)?;
 
         println!("Copying static files");
         // Copy static files
@@ -196,25 +196,9 @@ impl SiteGenerator {
     }
 
     fn generate_index_page(&self, posts: &[Post]) -> Result<()> {
-        let mut posts_by_year: BTreeMap<i32, Vec<PostMetaMin>> = BTreeMap::new();
-
-        for p in posts {
-            let year = p.metadata.date.year();
-            posts_by_year.entry(year).or_default().push(p.to_min_meta());
-        }
-        let posts_by_year: Vec<_> = posts_by_year
-            .into_iter()
-            .rev() // Most recent first
-            .map(|(year, mut posts)| {
-                // Sort posts within year by date descending (most recent first)
-                posts.sort_by(|a, b| b.date.cmp(&a.date));
-                YearGroup { year, posts }
-            })
-            .collect();
-
         let context = IndexContext {
             site: self.config.clone(),
-            posts_by_year,
+            posts_by_year: Post::group_by_year(posts),
         };
 
         let html = self.render_template("index", &context)?;
@@ -223,11 +207,11 @@ impl SiteGenerator {
     }
 
     fn generate_tag_pages(&self, posts: &[Post]) -> Result<()> {
-        let mut tags: HashMap<String, Vec<&Post>> = HashMap::new();
+        let mut tags: HashMap<String, Vec<Post>> = HashMap::new();
 
         for post in posts {
             for tag in &post.metadata.tags {
-                tags.entry(tag.clone()).or_default().push(post);
+                tags.entry(tag.clone()).or_default().push(post.clone());
             }
         }
 
@@ -240,8 +224,9 @@ impl SiteGenerator {
             let context = TagContext {
                 site: self.config.clone(),
                 tag: tag.clone(),
-                posts: tag_posts.iter().map(|x| (**x).clone()).collect(),
+                posts: tag_posts.iter().map(|x| (*x).clone()).collect(),
                 posts_count: tag_posts.len(),
+                posts_by_year: Post::group_by_year(&tag_posts),
             };
 
             let html = self.render_template("tag", &context)?;

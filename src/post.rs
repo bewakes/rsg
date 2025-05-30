@@ -1,6 +1,6 @@
-use std::path::PathBuf;
+use std::{collections::BTreeMap, path::PathBuf};
 
-use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Utc};
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -46,6 +46,28 @@ impl Post {
             formatted_date: self.metadata.date.format("%b %d").to_string(),
             formatted_full_date: self.metadata.date.format("%b %d %Y").to_string(),
         }
+    }
+
+    pub fn group_by_year(posts: &[Post]) -> Vec<YearGroup> {
+        let mut posts_by_year: BTreeMap<i32, Vec<PostMetaMin>> = BTreeMap::new();
+
+        for p in posts {
+            let year = p.metadata.date.year();
+            posts_by_year.entry(year).or_default().push(p.to_min_meta());
+        }
+        let posts_by_year: Vec<_> = posts_by_year
+            .into_iter()
+            .rev() // Most recent first
+            .map(|(year, mut posts_meta)| {
+                // Sort posts within year by date descending (most recent first)
+                posts_meta.sort_by(|a, b| b.date.cmp(&a.date));
+                YearGroup {
+                    year,
+                    posts: posts_meta,
+                }
+            })
+            .collect();
+        posts_by_year
     }
 }
 

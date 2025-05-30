@@ -6,7 +6,7 @@
     <section class="pt-0 mb-1">
       <div class="flex flex-wrap gap-3">
         {{#each post.metadata.tags}}
-            <a href="\#" class="text-sm px-3 py-1 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 transition">
+            <a href="/tags/{{this}}.html" class="text-sm px-3 py-1 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 transition">
                 {{this}}
             </a>
         {{/each}}
