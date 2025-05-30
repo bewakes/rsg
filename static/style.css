@@ -5,6 +5,11 @@
   margin-top: 1.3rem;
   line-height: 1.5;
 }
+h1.title {
+    font-family: Open Sans;
+    font-size: 3rem;
+    font-weight: 700;
+}
 
 .markdown-content h2 {
   font-size: 1.7rem;
@@ -63,4 +68,8 @@
 
 .markdown-content a:hover {
   color: #1d4ed8;
+}
+
+.post-date {
+    margin-bottom: 0.5rem;
 }
