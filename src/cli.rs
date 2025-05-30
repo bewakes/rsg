@@ -35,4 +35,20 @@ pub enum Commands {
         #[arg(short, long, default_value = "_site")]
         output: PathBuf,
     },
+
+    /// Local development server
+    Serve {
+        /// Source directory
+        #[arg(short, long, default_value = ".")]
+        source: PathBuf,
+        /// Output directory  
+        #[arg(short, long, default_value = "_site")]
+        output: PathBuf,
+        /// Port to serve on
+        #[arg(short, long, default_value = "3000")]
+        port: u16,
+        /// Host to bind to
+        #[arg(long, default_value = "127.0.0.1")]
+        host: String,
+    },
 }

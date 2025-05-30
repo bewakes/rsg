@@ -10,6 +10,9 @@ use tokio::time::sleep;
 
 mod cli;
 mod init_site;
+mod serve;
+
+use serve::serve_site;
 
 async fn watch_and_build(source: PathBuf, output: PathBuf) -> Result<()> {
     let (tx, rx) = mpsc::channel();
@@ -67,10 +70,30 @@ async fn main() -> Result<()> {
             generator.build()?;
         }
         Commands::Watch { source, output } => {
+            // TODO: watch and serve
             watch_and_build(source, output).await?;
+        }
+
+        Commands::Serve {
+            source,
+            output,
+            port,
+            host,
+        } => {
+            // Build first if output doesn't exist
+            if !output.exists() {
+                println!("Output directory doesn't exist, building first...");
+                let generator = SiteGenerator::new(source, output.clone())?;
+                generator.build()?;
+            }
+
+            serve_site(output, host, port).await?;
         }
     }
 
     Ok(())
 }
 
+async fn build_and_serve() {
+    todo!()
+}

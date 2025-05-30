@@ -2,7 +2,7 @@ use serde::Serialize;
 
 use crate::{
     config::SiteConfig,
-    post::{Post, PostMetaMin, YearGroup},
+    post::{Post, YearGroup},
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -18,8 +18,6 @@ pub struct IndexContext {
     pub site: SiteConfig,
     pub posts_by_year: Vec<YearGroup>,
 }
-
-type Year = i32;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct PostContext {

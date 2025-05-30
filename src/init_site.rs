@@ -30,7 +30,10 @@ pub fn init_site(path: &Path) -> Result<()> {
         include_str!("../templates/default/index.hbs"),
     )?;
 
-    fs::write(path.join("content/hello-world.md"), include_str!("../templates/sample-post.md"))?;
+    fs::write(
+        path.join("content/hello-world.md"),
+        include_str!("../templates/sample-post.md"),
+    )?;
 
     fs::write(
         path.join("static/style.css"),
