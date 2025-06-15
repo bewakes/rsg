@@ -15,7 +15,7 @@ pub struct TagContext {
 }
 
 #[derive(Debug, Clone, Serialize)]
-pub struct IndexContext {
+pub struct ArchiveContext {
     pub site: SiteConfig,
     pub posts_by_year: Vec<YearGroup>,
 }
@@ -29,6 +29,7 @@ pub struct PostContext {
 }
 
 #[derive(Debug, Clone, Serialize)]
-pub struct LayoutContext {
+pub struct LayoutContext<T: Serialize> {
     pub body: String,
+    pub inner_context: T,
 }

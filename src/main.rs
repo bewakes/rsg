@@ -46,10 +46,10 @@ async fn watch_and_build(source: PathBuf, output: PathBuf) -> Result<()> {
             match SiteGenerator::new(source.clone(), output.clone()) {
                 Ok(generator) => {
                     if let Err(e) = generator.build() {
-                        eprintln!("Build error: {}", e);
+                        eprintln!("Build error: {e}");
                     }
                 }
-                Err(e) => eprintln!("Generator error: {}", e),
+                Err(e) => eprintln!("Generator error: {e}"),
             }
         }
         sleep(Duration::from_millis(100)).await;

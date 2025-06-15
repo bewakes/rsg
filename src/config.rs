@@ -10,6 +10,8 @@ pub struct SiteConfig {
     pub template_dir: String,
     #[serde(default)]
     pub content_dir: String,
+    /// Any other non-archival pages like about, contact, etc. without extension.
+    pub other_pages: Vec<String>,
 }
 
 impl Default for SiteConfig {
@@ -21,6 +23,7 @@ impl Default for SiteConfig {
             author: "Author".to_string(),
             template_dir: "templates".to_string(),
             content_dir: "content".to_string(),
+            other_pages: Vec::new(),
         }
     }
 }

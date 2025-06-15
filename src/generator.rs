@@ -1,10 +1,9 @@
 use anyhow::{Context, Result};
-use chrono::Datelike;
 use gray_matter::{engine::YAML, Matter};
 use pulldown_cmark::{html, Options, Parser as MarkdownParser};
 use serde::Serialize;
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::HashMap,
     fs,
     path::{Path, PathBuf},
 };
@@ -13,9 +12,11 @@ use walkdir::{DirEntry, WalkDir};
 use handlebars::{Handlebars, RenderError};
 
 use crate::{
+    concept::ConceptsContainer,
     config::SiteConfig,
-    context::{IndexContext, LayoutContext, PostContext, TagContext},
-    post::{Post, PostMetaMin, PostMetadata, YearGroup},
+    context::{ArchiveContext, LayoutContext, PostContext, TagContext},
+    post::{Post, PostMetadata},
+    utils::slugify,
 };
 
 pub struct SiteGenerator {
@@ -66,13 +67,20 @@ impl SiteGenerator {
         })
     }
 
+    fn posts_dir(&self) -> PathBuf {
+        self.source_dir.join(&self.config.content_dir).join("posts")
+    }
+
+    fn concepts_dir(&self) -> PathBuf {
+        self.source_dir
+            .join(&self.config.content_dir)
+            .join("concepts")
+    }
+
     pub fn build(&self) -> Result<()> {
         println!("Building site...");
 
-        // Clean output directory
-        if self.output_dir.exists() {
-            fs::remove_dir_all(&self.output_dir)?;
-        }
+        // Create output dir if not exists
         fs::create_dir_all(&self.output_dir)?;
 
         // Process posts
@@ -80,13 +88,22 @@ impl SiteGenerator {
         let posts = self.collect_posts()?;
         let posts = self.process_posts(posts)?;
 
-        // Generate pages
-        println!("Generating post pages");
-        self.generate_post_pages(&posts)?;
-        println!("Generating index page");
+        // Process concepts
+        println!("Collecting concepts");
+        let concepts = self.collect_concepts()?;
+
+        // Generage concepts pages
+        // TODO: concepts index
+        println!("Generating concepts");
+        self.generate_concepts_pages(&concepts)?;
+
         self.generate_index_page(&posts)?;
-        println!("Generating tag pages");
-        self.generate_tag_pages(&posts)?;
+
+        // build major posts and related pages
+        self.build_posts_and_related_pages(&posts)?;
+
+        // build other custom posts
+        self.build_custom_pages()?;
 
         println!("Copying static files");
         // Copy static files
@@ -96,19 +113,74 @@ impl SiteGenerator {
         Ok(())
     }
 
+    fn build_custom_pages(&self) -> Result<()> {
+        let pages_path = self.source_dir.join(&self.config.content_dir);
+
+        let mut new_handlebars = Handlebars::new();
+
+        let page_context = (); // todo:
+
+        for page in self.config.other_pages.iter() {
+            let page_path = pages_path.join(format!("{page}.hbs"));
+            println!("Page path {page_path:?}");
+            let content = fs::read_to_string(page_path)?;
+
+            new_handlebars.register_template_string(page, content)?;
+        }
+
+        for page in self.config.other_pages.iter() {
+            let rendered = new_handlebars.render(page, &page_context)?;
+            let ctx = LayoutContext {
+                body: rendered,
+                inner_context: page_context,
+            };
+            let rendered_content = self.handlebars.render("layout", &ctx)?;
+
+            let fname = format!("{page}.html");
+            let out = self.output_dir.join(fname);
+            fs::write(out, rendered_content)?;
+        }
+        Ok(())
+    }
+
+    fn build_posts_and_related_pages(&self, posts: &[Post]) -> Result<()> {
+        let dirnames = ["posts", "tags"];
+
+        for dirname in dirnames {
+            let path = self.output_dir.join(dirname);
+            // Clean and recreate directory
+            if path.exists() {
+                fs::remove_dir_all(&path)?;
+            }
+
+            fs::create_dir_all(path)?;
+        }
+
+        // Generate pages
+        println!("Generating post pages");
+        self.generate_post_pages("posts", posts)?;
+
+        println!("Generating index page");
+        self.generate_archive_page(posts)?;
+
+        println!("Generating tag pages");
+        self.generate_tag_pages("tags", posts)?;
+        println!("Generated tag pages");
+        Ok(())
+    }
+
     fn collect_posts(&self) -> Result<Vec<Post>> {
-        let content_dir = self.source_dir.join(&self.config.content_dir);
+        let posts_dir = self.posts_dir();
         let mut posts = Vec::new();
 
-        if !content_dir.exists() {
+        if !posts_dir.exists() {
             return Ok(posts);
         }
 
-        for entry in WalkDir::new(&content_dir) {
+        for entry in WalkDir::new(&posts_dir) {
             let entry = entry?;
             if is_file_with_ext(&entry, &["md", "markdown"])? {
                 let path = entry.path();
-                println!("Parsing post {:?}", path);
                 let post = self.parse_post(path)?;
                 if !post.metadata.draft {
                     posts.push(post);
@@ -120,6 +192,31 @@ impl SiteGenerator {
         posts.sort_by(|a, b| b.metadata.date.cmp(&a.metadata.date));
 
         Ok(posts)
+    }
+
+    fn collect_concepts(&self) -> Result<Vec<ConceptsContainer>> {
+        let concepts_dir = self.concepts_dir();
+        let mut concepts = Vec::new();
+
+        if !concepts_dir.exists() {
+            return Ok(concepts);
+        }
+
+        for entry in WalkDir::new(&concepts_dir) {
+            let entry = entry?;
+            if is_file_with_ext(&entry, &["json"])? {
+                let path = entry.path();
+                let concept_raw = fs::read_to_string(path)?;
+                let concept: ConceptsContainer = serde_json::from_str(&concept_raw)
+                    .context("concept is not a valid json file")?;
+                concepts.push(concept.with_length());
+            }
+        }
+
+        // Sort posts lexicographically
+        concepts.sort_by(|a, b| b.title.cmp(&a.title));
+
+        Ok(concepts)
     }
 
     fn parse_post(&self, path: &Path) -> Result<Post> {
@@ -134,11 +231,8 @@ impl SiteGenerator {
             anyhow::bail!("Could not parse matter from {:?}", path);
         };
 
-        let relative_path = path.strip_prefix(self.source_dir.join(&self.config.content_dir))?;
-        let slug = relative_path
-            .to_string_lossy()
-            .replace(".md", "")
-            .replace([' ', '/', '\\'], "-"); // TODO: other patterns, or url escape entirely
+        let relative_path = path.strip_prefix(self.posts_dir())?;
+        let slug = slugify(&relative_path.to_string_lossy());
 
         Ok(Post {
             metadata,
@@ -166,9 +260,9 @@ impl SiteGenerator {
         Ok(posts)
     }
 
-    fn generate_post_pages(&self, posts: &[Post]) -> Result<()> {
+    fn generate_post_pages(&self, dirname: &str, posts: &[Post]) -> Result<()> {
         // Create posts directory
-        let posts_path = self.output_dir.join("posts");
+        let posts_path = self.output_dir.join(dirname);
         fs::create_dir_all(posts_path.clone())?;
 
         for post in posts {
@@ -189,14 +283,47 @@ impl SiteGenerator {
                 fs::create_dir_all(parent)?;
             }
 
-            println!("Writing to {:?}", output_path);
+            println!("Writing to {output_path:?}");
             fs::write(output_path, html)?;
         }
         Ok(())
     }
 
+    fn generate_concepts_pages(&self, concepts: &[ConceptsContainer]) -> Result<()> {
+        // Create posts directory
+        let concepts_path = self.output_dir.join("concepts");
+        fs::create_dir_all(concepts_path.clone())?;
+
+        for concept in concepts {
+            let template_name = "concept";
+
+            let html = self.handlebars.render(template_name, &concept)?;
+            let fname = format!("{}.html", concept.slug().trim_start_matches('/'));
+            let output_path = concepts_path.join(fname);
+
+            if let Some(parent) = output_path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+
+            println!("Writing to {output_path:?}");
+            fs::write(output_path, html)?;
+        }
+        Ok(())
+    }
+
+    fn generate_archive_page(&self, posts: &[Post]) -> Result<()> {
+        let context = ArchiveContext {
+            site: self.config.clone(),
+            posts_by_year: Post::group_by_year(posts),
+        };
+
+        let html = self.render_template("archive", &context)?;
+        fs::write(self.output_dir.join("archive.html"), html)?;
+        Ok(())
+    }
+
     fn generate_index_page(&self, posts: &[Post]) -> Result<()> {
-        let context = IndexContext {
+        let context = ArchiveContext {
             site: self.config.clone(),
             posts_by_year: Post::group_by_year(posts),
         };
@@ -206,7 +333,7 @@ impl SiteGenerator {
         Ok(())
     }
 
-    fn generate_tag_pages(&self, posts: &[Post]) -> Result<()> {
+    fn generate_tag_pages(&self, dirname: &str, posts: &[Post]) -> Result<()> {
         let mut tags: HashMap<String, Vec<Post>> = HashMap::new();
 
         for post in posts {
@@ -215,7 +342,7 @@ impl SiteGenerator {
             }
         }
 
-        let tags_dir = self.output_dir.join("tags");
+        let tags_dir = self.output_dir.join(dirname);
         if !tags.is_empty() {
             fs::create_dir_all(&tags_dir)?;
         }
@@ -230,7 +357,7 @@ impl SiteGenerator {
             };
 
             let html = self.render_template("tag", &context)?;
-            fs::write(tags_dir.join(format!("{}.html", tag)), html)?;
+            fs::write(tags_dir.join(format!("{tag}.html")), html)?;
         }
 
         Ok(())
@@ -265,7 +392,10 @@ impl SiteGenerator {
         context: &T,
     ) -> Result<String, RenderError> {
         let rendered = self.handlebars.render(template_name, context)?;
-        let ctx = LayoutContext { body: rendered };
+        let ctx = LayoutContext {
+            body: rendered,
+            inner_context: context,
+        };
         self.handlebars.render("layout", &ctx)
     }
 }
