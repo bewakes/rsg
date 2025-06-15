@@ -305,24 +305,6 @@
         </div>
 
         <div class="content-area">
-            <div id="welcome" class="concept-content active">
-                <div class="welcome-screen">
-                    <h2>Welcome to {{title}}!</h2>
-                    <p>{{welcomeText}}</p>
-                    
-                    <div class="summary-grid">
-                        {{#each concepts}}
-                        <div class="summary-card">
-                            <h4>{{emoji}} {{name}}</h4>
-                            <p>{{summaryDescription}}</p>
-                        </div>
-                        {{/each}}
-                    </div>
-                    
-                    <p><strong>Click on any concept above to dive deeper!</strong></p>
-                </div>
-            </div>
-
             {{#each concepts}}
             <div id="{{id}}" class="concept-content">
                 <h2>{{emoji}} {{name}}: {{subtitle}}</h2>

@@ -207,9 +207,11 @@ impl SiteGenerator {
             if is_file_with_ext(&entry, &["json"])? {
                 let path = entry.path();
                 let concept_raw = fs::read_to_string(path)?;
+                let relative_path = path.strip_prefix(self.concepts_dir())?.with_extension("");
+                let slug = slugify(&relative_path.to_string_lossy());
                 let concept: ConceptsContainer = serde_json::from_str(&concept_raw)
                     .context("concept is not a valid json file")?;
-                concepts.push(concept.with_length());
+                concepts.push(concept.with_length().with_slug(slug));
             }
         }
 
@@ -231,7 +233,7 @@ impl SiteGenerator {
             anyhow::bail!("Could not parse matter from {:?}", path);
         };
 
-        let relative_path = path.strip_prefix(self.posts_dir())?;
+        let relative_path = path.strip_prefix(self.posts_dir())?.with_extension("");
         let slug = slugify(&relative_path.to_string_lossy());
 
         Ok(Post {
@@ -298,7 +300,7 @@ impl SiteGenerator {
             let template_name = "concept";
 
             let html = self.handlebars.render(template_name, &concept)?;
-            let fname = format!("{}.html", concept.slug().trim_start_matches('/'));
+            let fname = format!("{}.html", concept.slug.trim_start_matches('/'));
             let output_path = concepts_path.join(fname);
 
             if let Some(parent) = output_path.parent() {

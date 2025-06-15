@@ -1,7 +1,4 @@
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-
-use crate::utils::slugify;
 
 /*
  * PROMPT TO GENERATE DATA on this format
@@ -98,18 +95,22 @@ pub struct ConceptsContainer {
     pub concepts: Vec<Concept>,
 
     #[serde(default)]
+    pub slug: String,
+
+    #[serde(default)]
     /// concepts length
     pub concepts_length: usize,
 }
 
 impl ConceptsContainer {
-    pub fn slug(&self) -> String {
-        slugify(&self.title)
-    }
-
     /// Populate length field
     pub fn with_length(mut self) -> Self {
         self.concepts_length = self.concepts.len();
+        self
+    }
+
+    pub fn with_slug(mut self, slug: String) -> Self {
+        self.slug = slug;
         self
     }
 
