@@ -67,7 +67,7 @@ Your output should contain only valid JSON, conforming to this format:
 Notes:
     1. Optional fields like emoji, example, scenario, quiz, and additional_sections are great to include when they fit naturally with the concept — they make the content more engaging and understandable.
     2. You must follow the JSON format exactly — no extra commentary or prose outside the JSON.
-    3. Use clear and educational language suitable for high school or early college learners.
+    3. Use clear and educational language suitable for anyone who wants to gain a good grasp about the concept.
     4. Use concise titles for assumptions and examples if possible. It's not mandatory though.
     5. Don't EVER make things up. You can omit the concept if you don't know about it.
 

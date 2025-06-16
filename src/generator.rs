@@ -95,6 +95,7 @@ impl SiteGenerator {
         // Generage concepts pages
         // TODO: concepts index
         println!("Generating concepts");
+        self.generate_concepts_index(&concepts)?;
         self.generate_concepts_pages(&concepts)?;
 
         self.generate_index_page(&posts)?;
@@ -310,6 +311,22 @@ impl SiteGenerator {
             println!("Writing to {output_path:?}");
             fs::write(output_path, html)?;
         }
+        Ok(())
+    }
+
+    fn generate_concepts_index(&self, concepts: &[ConceptsContainer]) -> Result<()> {
+        // Create posts directory
+        let concepts_path = self.output_dir.join("concepts");
+        fs::create_dir_all(concepts_path.clone())?;
+
+        // sort concepts
+        let mut concepts = concepts.to_vec();
+        concepts.sort_by(|a, b| a.title.cmp(&b.title));
+
+        let html = self.handlebars.render("concepts_index", &concepts)?;
+        let output_path = concepts_path.join("index.html");
+        fs::write(output_path, html)?;
+
         Ok(())
     }
 
