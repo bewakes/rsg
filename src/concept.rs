@@ -33,22 +33,22 @@ Your output should contain only valid JSON, conforming to this format:
           "description": "The behavior of a system can evolve due to internal or external feedback."
         }
       ],
-      "example": {
+      "examples": [{
         "title": "Thermostat Control",
         "description": "A thermostat lowers the temperature when it gets too warm—this is a negative feedback loop."
-      },
+      }],
       "scenario": {
         "situation": "In a company, rapid sales growth leads to hiring more staff.",
         "what_happens": "The added staff enables more product development, further increasing sales—demonstrating a positive feedback loop."
       },
-      "quiz": {
+      "quizzes": [{
         "question": "Which of the following is an example of a negative feedback loop?",
         "options": [
           {"text": "A microphone and speaker causing a loud screech", "is_correct": false},
           {"text": "Your body sweating to cool down when overheated", "is_correct": true},
           {"text": "Viral content being shared and reshared", "is_correct": false}
         ]
-      },
+      }],
       "additional_sections": [
         {
           "title": "Related Concepts",
@@ -67,19 +67,21 @@ Your output should contain only valid JSON, conforming to this format:
 Notes:
     1. Optional fields like emoji, example, scenario, quiz, and additional_sections are great to include when they fit naturally with the concept — they make the content more engaging and understandable.
     2. You must follow the JSON format exactly — no extra commentary or prose outside the JSON.
-    3. Use clear and educational language suitable for anyone who wants to gain a good grasp about the concept.
-    4. Use concise titles for assumptions and examples if possible. It's not mandatory though.
+    3. Use clear and educational language suitable for anyone who wants to gain a good grasp about the concept with expertise.
+    4. Use concise titles for assumptions and examples if possible. It's not mandatory though. Do not include the audience in titles.
     5. Don't EVER make things up. You can omit the concept if you don't know about it.
+    6. Descriptions can be longer if needed.
+    7. Pose multiple quizzes that assess the critical and important understanding of the concept.
+    8. You can include multiple real world examples if feasible.
 
 Include the following concepts:
 <concepts>
-1. Marxism
-2. Eaglism
-3. Capitalism
-4. Republicism
-5. Anarchy
+
 </concepts>
 
+The following is the narrowed down audience. If not present just ignore this section:
+<audience>
+</audience>
  */
 
 /// A container holding the overall concept collection and metadata.
@@ -138,12 +140,12 @@ pub struct Concept {
     pub summary_description: String,
     /// List of key assumptions supporting the concept.
     pub key_assumptions: Vec<KeyAssumption>,
-    /// An example illustrating the concept.
-    pub example: Option<Example>,
+    /// Examples illustrating the concept.
+    pub examples: Option<Vec<Example>>,
     /// A scenario that explores the concept in context.
     pub scenario: Option<Scenario>,
-    /// A quiz related to the concept.
-    pub quiz: Option<Quiz>,
+    /// Quizzes related to the concept.
+    pub quizzes: Option<Vec<Quiz>>,
     /// Additional explanatory sections.
     pub additional_sections: Option<Vec<AdditionalSection>>,
 }

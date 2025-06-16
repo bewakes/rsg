@@ -334,30 +334,34 @@
                 </div>
                 {{/if}}
 
-                {{#if example}}
-                <div class="example-box">
-                    <h4>Real-World Example: {{example.title}}</h4>
-                    <p>{{example.description}}</p>
-                </div>
+                {{#if examples}}
+                    {{#each examples}}
+                        <div class="example-box">
+                            <h4>Real-World Example: {{title}}</h4>
+                            <p>{{description}}</p>
+                        </div>
+                    {{/each}}
                 {{/if}}
 
                 {{#if scenario}}
                 <div class="scenario-box">
                     <h4>{{name}} Scenario</h4>
                     <p><strong>Scenario:</strong> {{scenario.situation}}</p>
-                    <p><strong>What happens:</strong> {{scenario.prediction}}</p>
+                    <p><strong>What happens:</strong> {{scenario.what_happens}}</p>
                 </div>
                 {{/if}}
 
-                {{#if quiz}}
-                <div class="quiz-section">
-                    <div class="quiz-question">Quiz: {{quiz.question}}</div>
-                    <div class="quiz-options">
-                        {{#each quiz.options}}
-                        <div class="quiz-option" onclick="selectQuizOption(this, {{is_correct}})">({{@index}}) {{text}}</div>
-                        {{/each}}
+                {{#if quizzes}}
+                    {{#each quizzes }}
+                    <div class="quiz-section">
+                        <div class="quiz-question">Quiz: {{question}}</div>
+                        <div class="quiz-options">
+                            {{#each options}}
+                            <div class="quiz-option" onclick="selectQuizOption(this, {{is_correct}})">({{@index}}) {{text}}</div>
+                            {{/each}}
+                        </div>
                     </div>
-                </div>
+                    {{/each}}
                 {{/if}}
 
                 {{#if additional_sections}}
