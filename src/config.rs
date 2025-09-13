@@ -12,6 +12,8 @@ pub struct SiteConfig {
     pub content_dir: String,
     /// Any other non-archival pages like about, contact, etc. without extension.
     pub other_pages: Vec<String>,
+    /// Other raw pages path with just html(non-templated), will be copied to output directory
+    pub raw_pages: Vec<String>,
 }
 
 impl Default for SiteConfig {
@@ -24,6 +26,7 @@ impl Default for SiteConfig {
             template_dir: "templates".to_string(),
             content_dir: "content".to_string(),
             other_pages: Vec::new(),
+            raw_pages: Vec::new(),
         }
     }
 }

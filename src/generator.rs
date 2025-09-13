@@ -106,6 +106,9 @@ impl SiteGenerator {
         // build other custom posts
         self.build_custom_pages()?;
 
+        // include raw pages
+        self.include_raw_pages()?;
+
         println!("Copying static files");
         // Copy static files
         self.copy_static_files()?;
@@ -144,6 +147,22 @@ impl SiteGenerator {
         Ok(())
     }
 
+    fn include_raw_pages(&self) -> Result<()> {
+        let len = self.config.raw_pages.len();
+        println!("Copying {len} raw pages");
+        for path in &self.config.raw_pages {
+            let path_obj = Path::new(&path);
+            if path_obj.is_file() {
+                let html = fs::read_to_string(path)?;
+                let fname = path_obj.file_name().unwrap();
+                let out = self.output_dir.join(fname);
+                println!("Copying {path:?} to {out:?}.");
+                fs::write(out, html)?;
+            }
+        }
+        println!("Copied {len} raw pages");
+        Ok(())
+    }
     fn build_posts_and_related_pages(&self, posts: &[Post]) -> Result<()> {
         let dirnames = ["posts", "tags"];
 

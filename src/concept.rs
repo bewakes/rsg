@@ -76,7 +76,7 @@ Notes:
 
 Include the following concepts:
 <concepts>
-
+Diplomacy and negotiation
 </concepts>
 
 The following is the narrowed down audience. If not present just ignore this section:
