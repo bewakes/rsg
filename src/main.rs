@@ -3,7 +3,7 @@ use clap::Parser;
 use cli::{Cli, Commands};
 use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
 use rsg::generator::SiteGenerator;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
 use tokio::time::sleep;
@@ -15,12 +15,23 @@ mod serve;
 use serve::serve_site;
 
 async fn watch_and_build(source: PathBuf, output: PathBuf) -> Result<()> {
+    let source = resolve_path(&source);
+    let output = resolve_path(&output);
+    let git_dir = source.join(".git");
+    let watch_output = output.clone();
     let (tx, rx) = mpsc::channel();
 
     let mut watcher = RecommendedWatcher::new(
         move |res: Result<Event, notify::Error>| {
-            if let Ok(_event) = res {
-                tx.send(()).unwrap_or(());
+            if let Ok(event) = res {
+                let relevant = event.paths.is_empty()
+                    || event
+                        .paths
+                        .iter()
+                        .any(|path| !is_within(path, &watch_output) && !is_within(path, &git_dir));
+                if relevant {
+                    tx.send(()).unwrap_or(());
+                }
             }
         },
         Config::default(),
@@ -31,6 +42,9 @@ async fn watch_and_build(source: PathBuf, output: PathBuf) -> Result<()> {
     // Initial build
     let generator = SiteGenerator::new(source.clone(), output.clone())?;
     generator.build()?;
+
+    // Discard any events queued while the initial build was running.
+    while rx.try_recv().is_ok() {}
 
     println!("Watching for changes... Press Ctrl+C to stop.");
 
@@ -94,6 +108,44 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
+fn resolve_path(path: &Path) -> PathBuf {
+    let absolute = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map(|cwd| cwd.join(path))
+            .unwrap_or_else(|_| path.to_path_buf())
+    };
+    absolute.components().collect()
+}
+
+fn is_within(path: &Path, directory: &Path) -> bool {
+    let resolved_path = std::fs::canonicalize(path).unwrap_or_else(|_| resolve_path(path));
+    let resolved_directory =
+        std::fs::canonicalize(directory).unwrap_or_else(|_| resolve_path(directory));
+    resolved_path.starts_with(resolved_directory)
+}
+
 async fn build_and_serve() {
     todo!()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn output_paths_are_detected_as_within_directory() {
+        let root = std::env::temp_dir().join(format!("rsg-watch-test-{}", std::process::id()));
+        let output = root.join("docs");
+        let post = output.join("posts").join("hello.html");
+        std::fs::create_dir_all(output.join("posts")).unwrap();
+        std::fs::write(&post, "test").unwrap();
+
+        assert!(is_within(&post, &output));
+        assert!(is_within(&output, &output));
+        assert!(!is_within(&root.join("content").join("post.md"), &output));
+
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 }
