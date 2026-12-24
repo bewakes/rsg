@@ -14,6 +14,8 @@ pub struct PostMetadata {
     pub template: Option<String>,
     #[serde(default)]
     pub draft: bool,
+    #[serde(default)]
+    pub description: Option<String>,
 }
 
 impl PostMetadata {}
@@ -26,6 +28,8 @@ pub struct PostMetaMin {
     pub date: DateTime<Utc>,
     pub formatted_date: String,
     pub formatted_full_date: String,
+    pub iso_date: String,
+    pub excerpt: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -35,16 +39,20 @@ pub struct Post {
     pub content: String,
     pub path: PathBuf,
     pub html_content: String,
+    pub excerpt: String,
 }
 
 impl Post {
     pub fn to_min_meta(&self) -> PostMetaMin {
+        let date = self.metadata.date;
         PostMetaMin {
             title: self.metadata.title.clone(),
             slug: self.slug.clone(),
-            date: self.metadata.date,
-            formatted_date: self.metadata.date.format("%b %d").to_string(),
-            formatted_full_date: self.metadata.date.format("%b %d %Y").to_string(),
+            date,
+            formatted_date: format!("{} {}", date.format("%b"), date.day()),
+            formatted_full_date: format!("{} {}, {}", date.format("%b"), date.day(), date.year()),
+            iso_date: date.format("%Y-%m-%d").to_string(),
+            excerpt: self.excerpt.clone(),
         }
     }
 

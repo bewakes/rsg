@@ -26,10 +26,25 @@ pub struct PostContext {
     pub post: Post,
     pub meta: PostMetaMin,
     pub content: String,
+    pub prev_post: Option<PostMetaMin>,
+    pub next_post: Option<PostMetaMin>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PageInfo {
+    pub title: String,
+    pub page_title: String,
+    pub description: String,
+    pub canonical_url: String,
+    pub og_type: String,
+    pub published_time: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct LayoutContext<T: Serialize> {
     pub body: String,
     pub inner_context: T,
+    pub site: SiteConfig,
+    pub page: PageInfo,
+    pub year: i32,
 }

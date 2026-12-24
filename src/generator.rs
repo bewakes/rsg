@@ -1,9 +1,11 @@
 use anyhow::{Context, Result};
+use chrono::{Datelike, SecondsFormat, Utc};
 use gray_matter::{engine::YAML, Matter};
 use pulldown_cmark::{html, Options, Parser as MarkdownParser};
+use regex::Regex;
 use serde::Serialize;
 use std::{
-    collections::HashMap,
+    collections::{BTreeSet, HashMap},
     fs,
     path::{Path, PathBuf},
 };
@@ -14,7 +16,7 @@ use handlebars::{Handlebars, RenderError};
 use crate::{
     concept::ConceptsContainer,
     config::SiteConfig,
-    context::{ArchiveContext, LayoutContext, PostContext, TagContext},
+    context::{ArchiveContext, LayoutContext, PageInfo, PostContext, TagContext},
     post::{Post, PostMetadata},
     utils::slugify,
 };
@@ -109,6 +111,11 @@ impl SiteGenerator {
         // include raw pages
         self.include_raw_pages()?;
 
+        println!("Generating feed, sitemap and robots.txt");
+        self.generate_feed(&posts)?;
+        self.generate_sitemap(&posts)?;
+        self.generate_robots()?;
+
         println!("Copying static files");
         // Copy static files
         self.copy_static_files()?;
@@ -134,9 +141,21 @@ impl SiteGenerator {
 
         for page in self.config.other_pages.iter() {
             let rendered = new_handlebars.render(page, &page_context)?;
+            let page_title = capitalize(page);
+            let page_info = PageInfo {
+                title: format!("{} — {}", page_title, self.config.title),
+                page_title,
+                description: self.config.description.clone(),
+                canonical_url: format!("{}/{}.html", self.site_base_url(), page),
+                og_type: "website".to_string(),
+                published_time: None,
+            };
             let ctx = LayoutContext {
                 body: rendered,
                 inner_context: page_context,
+                site: self.config.clone(),
+                page: page_info,
+                year: Utc::now().year(),
             };
             let rendered_content = self.handlebars.render("layout", &ctx)?;
 
@@ -262,6 +281,7 @@ impl SiteGenerator {
             path: path.to_path_buf(),
             slug,
             html_content: String::new(), // Will be filled in process_posts
+            excerpt: String::new(),      // Will be filled in process_posts
         })
     }
 
@@ -277,6 +297,16 @@ impl SiteGenerator {
             let mut html_content = String::new();
             html::push_html(&mut html_content, parser);
 
+            let html_content = add_heading_anchors(&html_content);
+            let html_content = wrap_tables(&html_content);
+            post.excerpt = post
+                .metadata
+                .description
+                .as_deref()
+                .map(str::trim)
+                .filter(|d| !d.is_empty())
+                .map(ToOwned::to_owned)
+                .unwrap_or_else(|| derive_excerpt(&html_content));
             post.html_content = add_syntax_highlighting(&html_content);
         }
         Ok(posts)
@@ -287,17 +317,44 @@ impl SiteGenerator {
         let posts_path = self.output_dir.join(dirname);
         fs::create_dir_all(posts_path.clone())?;
 
-        for post in posts {
+        for (idx, post) in posts.iter().enumerate() {
             let template_name = post.metadata.template.as_deref().unwrap_or("post");
+            let meta = post.to_min_meta();
+
+            // Posts are sorted newest first.
+            let prev_post = posts.get(idx + 1).map(Post::to_min_meta);
+            let next_post = idx
+                .checked_sub(1)
+                .and_then(|i| posts.get(i))
+                .map(Post::to_min_meta);
+
+            let page = PageInfo {
+                title: format!("{} — {}", meta.title, self.config.title),
+                page_title: meta.title.clone(),
+                description: meta.excerpt.clone(),
+                canonical_url: format!(
+                    "{}/posts/{}.html",
+                    self.site_base_url(),
+                    post.slug.trim_start_matches('/')
+                ),
+                og_type: "article".to_string(),
+                published_time: Some(
+                    post.metadata
+                        .date
+                        .to_rfc3339_opts(SecondsFormat::Secs, true),
+                ),
+            };
 
             let context = PostContext {
                 site: self.config.clone(), // TODO: remove clone
                 post: post.clone(),
                 content: post.html_content.clone(),
-                meta: post.to_min_meta(),
+                meta,
+                prev_post,
+                next_post,
             };
 
-            let html = self.render_template(template_name, &context)?;
+            let html = self.render_template(template_name, &context, page)?;
             let fname = format!("{}.html", post.slug.trim_start_matches('/'));
             let output_path = posts_path.join(fname);
 
@@ -354,8 +411,16 @@ impl SiteGenerator {
             site: self.config.clone(),
             posts_by_year: Post::group_by_year(posts),
         };
+        let page = PageInfo {
+            title: format!("Archive — {}", self.config.title),
+            page_title: "Archive".to_string(),
+            description: format!("All posts on {}.", self.config.title),
+            canonical_url: format!("{}/archive.html", self.site_base_url()),
+            og_type: "website".to_string(),
+            published_time: None,
+        };
 
-        let html = self.render_template("archive", &context)?;
+        let html = self.render_template("archive", &context, page)?;
         fs::write(self.output_dir.join("archive.html"), html)?;
         Ok(())
     }
@@ -365,8 +430,16 @@ impl SiteGenerator {
             site: self.config.clone(),
             posts_by_year: Post::group_by_year(posts),
         };
+        let page = PageInfo {
+            title: self.config.title.clone(),
+            page_title: self.config.title.clone(),
+            description: self.config.description.clone(),
+            canonical_url: format!("{}/", self.site_base_url()),
+            og_type: "website".to_string(),
+            published_time: None,
+        };
 
-        let html = self.render_template("index", &context)?;
+        let html = self.render_template("index", &context, page)?;
         fs::write(self.output_dir.join("index.html"), html)?;
         Ok(())
     }
@@ -393,11 +466,124 @@ impl SiteGenerator {
                 posts_count: tag_posts.len(),
                 posts_by_year: Post::group_by_year(&tag_posts),
             };
+            let page = PageInfo {
+                title: format!("Posts tagged with \"{}\" — {}", tag, self.config.title),
+                page_title: format!("Posts tagged with \"{}\"", tag),
+                description: format!("Posts tagged with \"{}\" on {}.", tag, self.config.title),
+                canonical_url: format!("{}/tags/{}.html", self.site_base_url(), tag),
+                og_type: "website".to_string(),
+                published_time: None,
+            };
 
-            let html = self.render_template("tag", &context)?;
+            let html = self.render_template("tag", &context, page)?;
             fs::write(tags_dir.join(format!("{tag}.html")), html)?;
         }
 
+        Ok(())
+    }
+
+    fn site_base_url(&self) -> String {
+        self.config.url.trim_end_matches('/').to_string()
+    }
+
+    fn generate_feed(&self, posts: &[Post]) -> Result<()> {
+        let base = self.site_base_url();
+        let updated = posts
+            .first()
+            .map(|p| p.metadata.date)
+            .unwrap_or_else(Utc::now)
+            .to_rfc3339_opts(SecondsFormat::Secs, true);
+
+        let mut entries = String::new();
+        for post in posts {
+            let link = format!("{}/posts/{}.html", base, post.slug.trim_start_matches('/'));
+            let published = post
+                .metadata
+                .date
+                .to_rfc3339_opts(SecondsFormat::Secs, true);
+            let categories = post
+                .metadata
+                .tags
+                .iter()
+                .map(|tag| format!("    <category term=\"{}\"/>\n", xml_escape(tag)))
+                .collect::<String>();
+            entries.push_str(&format!(
+                "  <entry>\n    <title>{}</title>\n    <link rel=\"alternate\" type=\"text/html\" href=\"{}\"/>\n    <id>{}</id>\n    <published>{}</published>\n    <updated>{}</updated>\n{}    <summary>{}</summary>\n    <content type=\"html\">{}</content>\n  </entry>\n",
+                xml_escape(&post.metadata.title),
+                xml_escape(&link),
+                xml_escape(&link),
+                published,
+                published,
+                categories,
+                xml_escape(&post.excerpt),
+                xml_escape(&post.html_content),
+            ));
+        }
+
+        let feed = format!(
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n  <title>{}</title>\n  <subtitle>{}</subtitle>\n  <link rel=\"self\" type=\"application/atom+xml\" href=\"{}/feed.xml\"/>\n  <link rel=\"alternate\" type=\"text/html\" href=\"{}/\"/>\n  <id>{}/</id>\n  <updated>{}</updated>\n  <author><name>{}</name></author>\n{}</feed>\n",
+            xml_escape(&self.config.title),
+            xml_escape(&self.config.description),
+            xml_escape(&base),
+            xml_escape(&base),
+            xml_escape(&base),
+            updated,
+            xml_escape(&self.config.author),
+            entries,
+        );
+
+        fs::write(self.output_dir.join("feed.xml"), feed)?;
+        Ok(())
+    }
+
+    fn generate_sitemap(&self, posts: &[Post]) -> Result<()> {
+        let base = self.site_base_url();
+        let mut urls: Vec<(String, Option<String>)> = vec![
+            (format!("{base}/"), None),
+            (format!("{base}/archive.html"), None),
+        ];
+
+        for page in &self.config.other_pages {
+            urls.push((format!("{base}/{page}.html"), None));
+        }
+
+        let mut tags = BTreeSet::new();
+        for post in posts {
+            urls.push((
+                format!("{base}/posts/{}.html", post.slug.trim_start_matches('/')),
+                Some(post.metadata.date.format("%Y-%m-%d").to_string()),
+            ));
+            for tag in &post.metadata.tags {
+                tags.insert(tag.clone());
+            }
+        }
+        for tag in tags {
+            urls.push((format!("{base}/tags/{tag}.html"), None));
+        }
+
+        let mut xml = String::from(
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+        );
+        for (loc, lastmod) in urls {
+            xml.push_str("  <url>\n");
+            xml.push_str(&format!("    <loc>{}</loc>\n", xml_escape(&loc)));
+            if let Some(lastmod) = lastmod {
+                xml.push_str(&format!("    <lastmod>{lastmod}</lastmod>\n"));
+            }
+            xml.push_str("  </url>\n");
+        }
+        xml.push_str("</urlset>\n");
+
+        fs::write(self.output_dir.join("sitemap.xml"), xml)?;
+        Ok(())
+    }
+
+    fn generate_robots(&self) -> Result<()> {
+        let robots = format!(
+            "User-agent: *\nAllow: /\n\nSitemap: {}/sitemap.xml\n",
+            self.site_base_url()
+        );
+        fs::write(self.output_dir.join("robots.txt"), robots)?;
         Ok(())
     }
 
@@ -428,11 +614,15 @@ impl SiteGenerator {
         &self,
         template_name: &str,
         context: &T,
+        page: PageInfo,
     ) -> Result<String, RenderError> {
         let rendered = self.handlebars.render(template_name, context)?;
         let ctx = LayoutContext {
             body: rendered,
             inner_context: context,
+            site: self.config.clone(),
+            page,
+            year: Utc::now().year(),
         };
         self.handlebars.render("layout", &ctx)
     }
@@ -460,4 +650,159 @@ fn add_syntax_highlighting(html: &str) -> String {
         format!(r#"<code class="language-{lang}">{code}</code>"#)
     })
     .to_string()
+}
+
+fn capitalize(value: &str) -> String {
+    let mut chars = value.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => String::new(),
+    }
+}
+
+fn xml_escape(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+fn decode_basic_entities(value: &str) -> String {
+    value
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#x27;", "'")
+        .replace("&#39;", "'")
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+}
+
+fn strip_tags(html: &str) -> String {
+    let re = Regex::new(r"<[^>]+>").unwrap();
+    decode_basic_entities(&re.replace_all(html, ""))
+}
+
+fn heading_slug(text: &str) -> String {
+    let mut slug = String::new();
+    let mut prev_dash = false;
+    for ch in text.to_lowercase().chars() {
+        if ch.is_alphanumeric() {
+            slug.push(ch);
+            prev_dash = false;
+        } else if (ch.is_whitespace() || ch == '-' || ch == '_' || ch == '/')
+            && !prev_dash
+            && !slug.is_empty()
+        {
+            slug.push('-');
+            prev_dash = true;
+        }
+    }
+    let slug = slug.trim_matches('-');
+    if slug.is_empty() {
+        "section".to_string()
+    } else {
+        slug.to_string()
+    }
+}
+
+fn add_heading_anchors(html: &str) -> String {
+    let re = Regex::new(r"(?s)<(h[23])>(.*?)</h[23]>").unwrap();
+    let mut result = String::new();
+    let mut last_end = 0;
+    let mut used: HashMap<String, usize> = HashMap::new();
+
+    for caps in re.captures_iter(html) {
+        let matched = caps.get(0).unwrap();
+        result.push_str(&html[last_end..matched.start()]);
+
+        let tag = &caps[1];
+        let inner = &caps[2];
+        let base_slug = heading_slug(&strip_tags(inner));
+        let count = used.entry(base_slug.clone()).or_insert(0);
+        *count += 1;
+        let slug = if *count == 1 {
+            base_slug
+        } else {
+            format!("{}-{}", base_slug, *count)
+        };
+
+        result.push_str(&format!(
+            r##"<{tag} id="{slug}">{inner}<a class="heading-anchor" href="#{slug}" aria-label="Link to this section">#</a></{tag}>"##
+        ));
+        last_end = matched.end();
+    }
+
+    result.push_str(&html[last_end..]);
+    result
+}
+
+fn wrap_tables(html: &str) -> String {
+    let re = Regex::new(r"(?s)<table>(.*?)</table>").unwrap();
+    re.replace_all(html, |caps: &regex::Captures| {
+        format!(
+            r#"<div class="table-wrap"><table>{}</table></div>"#,
+            &caps[1]
+        )
+    })
+    .to_string()
+}
+
+fn derive_excerpt(html: &str) -> String {
+    let p_re = Regex::new(r"(?s)<p[^>]*>(.*?)</p>").unwrap();
+    let raw = p_re
+        .captures(html)
+        .map(|caps| caps[1].to_string())
+        .unwrap_or_else(|| html.to_string());
+    let text = strip_tags(&raw)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+
+    if text.chars().count() <= 180 {
+        return text;
+    }
+
+    let mut excerpt: String = text.chars().take(180).collect();
+    if let Some(pos) = excerpt.rfind(' ') {
+        excerpt.truncate(pos);
+    }
+    excerpt.push('…');
+    excerpt
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn heading_anchors_are_added_with_unique_ids() {
+        let html = "<h2>Hello World!</h2><h3>Hello World!</h3><h3>Don't panic</h3>";
+        let result = add_heading_anchors(html);
+        assert!(result.contains(r#"<h2 id="hello-world">"#));
+        assert!(result.contains(r#"<h3 id="hello-world-2">"#));
+        assert!(result.contains(r#"<h3 id="dont-panic">"#));
+        assert!(result.contains(r##"href="#hello-world-2""##));
+    }
+
+    #[test]
+    fn tables_are_wrapped_for_horizontal_scrolling() {
+        let html = "<p>Before</p><table><tr><td>Cell</td></tr></table><p>After</p>";
+        let result = wrap_tables(html);
+        assert!(result
+            .contains(r#"<div class="table-wrap"><table><tr><td>Cell</td></tr></table></div>"#));
+    }
+
+    #[test]
+    fn excerpt_is_derived_from_first_paragraph() {
+        let html = "<h2>Title</h2><p>Hello <strong>world</strong> &amp; friends.</p><p>Second.</p>";
+        assert_eq!(derive_excerpt(html), "Hello world & friends.");
+    }
+
+    #[test]
+    fn xml_escaping_handles_special_characters() {
+        assert_eq!(xml_escape("A & B < C"), "A &amp; B &lt; C");
+    }
 }

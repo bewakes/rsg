@@ -10,6 +10,8 @@ A fast and flexible static site generator built in Rust, inspired by Hakyll.
 - **Auto Tag Pages**: Automatic generation of tag-based archive pages
 - **Development Server**: Watch mode with auto-rebuild and local serving
 - **Static Assets**: Automatic copying of CSS, images, and other files
+- **Built-in Metadata**: Atom feed, sitemap, robots.txt, canonical/Open Graph tags, heading anchors, and prev/next post navigation
+- **Reading Metadata**: Optional `description` front matter, auto-derived excerpts, and ISO dates
 
 ## Installation
 
