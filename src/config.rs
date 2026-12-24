@@ -14,6 +14,9 @@ pub struct SiteConfig {
     pub other_pages: Vec<String>,
     /// Other raw pages path with just html(non-templated), will be copied to output directory
     pub raw_pages: Vec<String>,
+    /// Optional Waline server URL for post comments. Comments are hidden when empty.
+    #[serde(default)]
+    pub waline_server_url: String,
 }
 
 impl Default for SiteConfig {
@@ -27,6 +30,7 @@ impl Default for SiteConfig {
             content_dir: "content".to_string(),
             other_pages: Vec::new(),
             raw_pages: Vec::new(),
+            waline_server_url: String::new(),
         }
     }
 }
