@@ -26,7 +26,7 @@ pub enum Commands {
         #[arg(short, long)]
         output: Option<PathBuf>,
     },
-    /// Watch for changes and rebuild
+    /// Watch for changes, rebuild, and serve locally
     Watch {
         /// Source directory
         #[arg(short, long, default_value = ".")]
@@ -34,6 +34,12 @@ pub enum Commands {
         /// Output directory (defaults to output_dir in config.yaml, or _site)
         #[arg(short, long)]
         output: Option<PathBuf>,
+        /// Port to serve on
+        #[arg(short, long, default_value = "3000")]
+        port: u16,
+        /// Host to bind to
+        #[arg(long, default_value = "127.0.0.1")]
+        host: String,
     },
 
     /// Local development server

@@ -14,7 +14,7 @@ mod serve;
 
 use serve::serve_site;
 
-async fn watch_and_build(source: PathBuf, output: PathBuf) -> Result<()> {
+async fn watch_and_build(source: PathBuf, output: PathBuf, host: String, port: u16) -> Result<()> {
     let source = resolve_path(&source);
     let output = resolve_path(&output);
     let git_dir = source.join(".git");
@@ -45,6 +45,13 @@ async fn watch_and_build(source: PathBuf, output: PathBuf) -> Result<()> {
 
     // Discard any events queued while the initial build was running.
     while rx.try_recv().is_ok() {}
+
+    let serve_output = output.clone();
+    tokio::spawn(async move {
+        if let Err(e) = serve_site(serve_output, host, port).await {
+            eprintln!("Server error: {e}");
+        }
+    });
 
     println!("Watching for changes... Press Ctrl+C to stop.");
 
@@ -84,10 +91,14 @@ async fn main() -> Result<()> {
             let generator = SiteGenerator::new(source, output)?;
             generator.build()?;
         }
-        Commands::Watch { source, output } => {
+        Commands::Watch {
+            source,
+            output,
+            port,
+            host,
+        } => {
             let output = resolve_output_dir(&source, output);
-            // TODO: watch and serve
-            watch_and_build(source, output).await?;
+            watch_and_build(source, output, host, port).await?;
         }
 
         Commands::Serve {
