@@ -2,7 +2,7 @@ use anyhow::Result;
 use clap::Parser;
 use cli::{Cli, Commands};
 use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
-use rsg::generator::SiteGenerator;
+use rsg::{config::SiteConfig, generator::SiteGenerator};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -80,10 +80,12 @@ async fn main() -> Result<()> {
             init_site::init_site(&site_path)?;
         }
         Commands::Build { source, output } => {
+            let output = resolve_output_dir(&source, output);
             let generator = SiteGenerator::new(source, output)?;
             generator.build()?;
         }
         Commands::Watch { source, output } => {
+            let output = resolve_output_dir(&source, output);
             // TODO: watch and serve
             watch_and_build(source, output).await?;
         }
@@ -94,6 +96,7 @@ async fn main() -> Result<()> {
             port,
             host,
         } => {
+            let output = resolve_output_dir(&source, output);
             // Build first if output doesn't exist
             if !output.exists() {
                 println!("Output directory doesn't exist, building first...");
@@ -106,6 +109,28 @@ async fn main() -> Result<()> {
     }
 
     Ok(())
+}
+
+fn resolve_output_dir(source: &Path, explicit: Option<PathBuf>) -> PathBuf {
+    if let Some(output) = explicit {
+        return output;
+    }
+
+    let config_path = source.join("config.yaml");
+    if let Ok(content) = std::fs::read_to_string(config_path) {
+        if let Ok(config) = serde_yaml::from_str::<SiteConfig>(&content) {
+            if !config.output_dir.trim().is_empty() {
+                let configured = PathBuf::from(config.output_dir);
+                return if configured.is_absolute() {
+                    configured
+                } else {
+                    source.join(configured)
+                };
+            }
+        }
+    }
+
+    source.join("_site")
 }
 
 fn resolve_path(path: &Path) -> PathBuf {

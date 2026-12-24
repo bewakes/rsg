@@ -282,6 +282,7 @@ impl SiteGenerator {
             slug,
             html_content: String::new(), // Will be filled in process_posts
             excerpt: String::new(),      // Will be filled in process_posts
+            reading_time: 0,             // Will be filled in process_posts
         })
     }
 
@@ -307,6 +308,7 @@ impl SiteGenerator {
                 .filter(|d| !d.is_empty())
                 .map(ToOwned::to_owned)
                 .unwrap_or_else(|| derive_excerpt(&html_content));
+            post.reading_time = estimate_reading_time(&html_content);
             post.html_content = add_syntax_highlighting(&html_content);
         }
         Ok(posts)
@@ -750,6 +752,16 @@ fn wrap_tables(html: &str) -> String {
     .to_string()
 }
 
+fn estimate_reading_time(html: &str) -> u32 {
+    let pre_re = Regex::new(r"(?is)<pre.*?</pre>").unwrap();
+    let text = strip_tags(&pre_re.replace_all(html, " "));
+    let words = text
+        .split_whitespace()
+        .filter(|word| word.chars().any(|ch| ch.is_alphanumeric()))
+        .count();
+    std::cmp::max(1, (words as f64 / 200.0).ceil() as u32)
+}
+
 fn derive_excerpt(html: &str) -> String {
     let p_re = Regex::new(r"(?s)<p[^>]*>(.*?)</p>").unwrap();
     let raw = p_re
@@ -799,6 +811,17 @@ mod tests {
     fn excerpt_is_derived_from_first_paragraph() {
         let html = "<h2>Title</h2><p>Hello <strong>world</strong> &amp; friends.</p><p>Second.</p>";
         assert_eq!(derive_excerpt(html), "Hello world & friends.");
+    }
+
+    #[test]
+    fn reading_time_ignores_code_blocks_and_rounds_up() {
+        let words = "word ".repeat(401);
+        let html = format!(
+            "<p>{words}</p><pre><code>{}</code></pre>",
+            "code ".repeat(1000)
+        );
+        assert_eq!(estimate_reading_time(&html), 3);
+        assert_eq!(estimate_reading_time("<p>Short post.</p>"), 1);
     }
 
     #[test]

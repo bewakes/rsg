@@ -30,6 +30,7 @@ pub struct PostMetaMin {
     pub formatted_full_date: String,
     pub iso_date: String,
     pub excerpt: String,
+    pub reading_time: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -40,6 +41,7 @@ pub struct Post {
     pub path: PathBuf,
     pub html_content: String,
     pub excerpt: String,
+    pub reading_time: u32,
 }
 
 impl Post {
@@ -53,6 +55,7 @@ impl Post {
             formatted_full_date: format!("{} {}, {}", date.format("%b"), date.day(), date.year()),
             iso_date: date.format("%Y-%m-%d").to_string(),
             excerpt: self.excerpt.clone(),
+            reading_time: self.reading_time,
         }
     }
 

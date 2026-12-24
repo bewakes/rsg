@@ -10,6 +10,9 @@ pub struct SiteConfig {
     pub template_dir: String,
     #[serde(default)]
     pub content_dir: String,
+    /// Output directory, relative to the source directory unless absolute.
+    #[serde(default = "default_output_dir")]
+    pub output_dir: String,
     /// Any other non-archival pages like about, contact, etc. without extension.
     pub other_pages: Vec<String>,
     /// Other raw pages path with just html(non-templated), will be copied to output directory
@@ -28,9 +31,14 @@ impl Default for SiteConfig {
             author: "Author".to_string(),
             template_dir: "templates".to_string(),
             content_dir: "content".to_string(),
+            output_dir: default_output_dir(),
             other_pages: Vec::new(),
             raw_pages: Vec::new(),
             waline_server_url: String::new(),
         }
     }
+}
+
+fn default_output_dir() -> String {
+    "_site".to_string()
 }

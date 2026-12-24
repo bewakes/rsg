@@ -22,18 +22,18 @@ pub enum Commands {
         /// Source directory
         #[arg(short, long, default_value = ".")]
         source: PathBuf,
-        /// Output directory
-        #[arg(short, long, default_value = "_site")]
-        output: PathBuf,
+        /// Output directory (defaults to output_dir in config.yaml, or _site)
+        #[arg(short, long)]
+        output: Option<PathBuf>,
     },
     /// Watch for changes and rebuild
     Watch {
         /// Source directory
         #[arg(short, long, default_value = ".")]
         source: PathBuf,
-        /// Output directory
-        #[arg(short, long, default_value = "_site")]
-        output: PathBuf,
+        /// Output directory (defaults to output_dir in config.yaml, or _site)
+        #[arg(short, long)]
+        output: Option<PathBuf>,
     },
 
     /// Local development server
@@ -41,9 +41,9 @@ pub enum Commands {
         /// Source directory
         #[arg(short, long, default_value = ".")]
         source: PathBuf,
-        /// Output directory  
-        #[arg(short, long, default_value = "_site")]
-        output: PathBuf,
+        /// Output directory (defaults to output_dir in config.yaml, or _site)
+        #[arg(short, long)]
+        output: Option<PathBuf>,
         /// Port to serve on
         #[arg(short, long, default_value = "3000")]
         port: u16,
